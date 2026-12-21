@@ -446,9 +446,14 @@ def main(argv=None) -> int:
         "timings_seconds": timings,
     }
     meta_path = os.path.join(settings["results_dir"], cfg.METADATA_JSON)
-    with open(meta_path, "w", encoding="utf-8") as fh:
-        json.dump(metadata, fh, indent=2)
-    print(f"\nSaved {meta_path}")
+    if stage in ("all", "centralized", "exp1", "exp2"):
+        with open(meta_path, "w", encoding="utf-8") as fh:
+            json.dump(metadata, fh, indent=2)
+        print(f"\nSaved {meta_path}")
+    else:
+        # 'compare' and 'figures' only read existing results; keep the metadata
+        # written by the training stages untouched.
+        print(f"\n[metadata] kept existing {meta_path}")
     print(f"Total elapsed: {timings['total']:.1f}s ({timings['total'] / 60:.2f} min)")
     return 0
 
