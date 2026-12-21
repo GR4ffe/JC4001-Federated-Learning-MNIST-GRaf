@@ -1,0 +1,25 @@
+# Datasets (downloaded automatically by torchvision)
+data/
+
+# Python caches / virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Model checkpoints
+*.pt
+*.pth
+
+# Smoke-test outputs (must never replace the official results)
+results_quick/
+figures_quick/
+
+# Local tooling / working files (not part of the submission)
+.workbuddy/
+TASK_PROMPT.md
+
+# Course materials, not part of the repository
+JC4001 Coursework Assignment_2026.pdf
+Federated Learning Research Paper.pdf
+Federated Learning.pptx
