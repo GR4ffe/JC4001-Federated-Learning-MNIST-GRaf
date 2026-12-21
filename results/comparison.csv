@@ -1,0 +1,4 @@
+Setting,Final test accuracy,Epochs/Rounds to converge,Equivalent full-data passes,Approx. communication (MB)
+Centralized,0.9925,1,1,0.0
+FL-IID (K=10),0.9942,6,6,40.2
+FL-non-IID (K=10),0.9502,33,33,221.1

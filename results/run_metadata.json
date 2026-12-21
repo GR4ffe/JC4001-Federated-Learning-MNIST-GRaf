@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-12-21T18:10:43",
+  "quick": false,
+  "stage": "all",
+  "seed": 42,
+  "device": "cpu",
+  "cpu_threads": 4,
+  "python": "3.12.14",
+  "torch": "2.16.0+cpu",
+  "torchvision": "0.29.2+cpu",
+  "num_parameters": 87818,
+  "model_bytes_float32": 351272,
+  "hyperparameters": {
+    "optimizer": "Adam",
+    "lr": 0.001,
+    "batch_size": 64,
+    "centralized_epochs": 30,
+    "local_epochs": 1,
+    "communication_rounds": 60,
+    "client_fraction": 1.0,
+    "exp1_client_counts": [
+      5,
+      10,
+      20
+    ],
+    "convergence_fraction": 0.99
+  },
+  "timings_seconds": {
+    "data_loading": 21.34,
+    "centralized": 800.54,
+    "exp1_k5": 1283.14,
+    "exp1_k10": 1253.83,
+    "exp1_k20": 1131.59,
+    "exp2_noniid": 1163.0,
+    "total": 5659.11
+  }
+}
