@@ -66,9 +66,9 @@ Peak test accuracy **99.25%** at epoch 23 (last epoch 99.10%); test loss bottoms
 ├── results/                   CSV files + run_metadata.json from the reported run
 ├── figures/                   PNG figures (200 dpi) from the reported run
 └── report/
-    ├── report.pdf             the written report, English (10 pages)
+    ├── report.pdf             the written report, English, IEEE two-column (11 pages)
     ├── report.md              Markdown source of the English report
-    ├── report_zh.pdf          Chinese translation of the report (for reading; 12 pages)
+    ├── report_zh.pdf          Chinese translation of the report, IEEE two-column (for reading; 12 pages)
     ├── report_zh.md           Markdown source of the Chinese translation
     ├── build_pdf.py           optional helper: Markdown → styled HTML → PDF
     └── figures/               copies of the figures embedded in the report
@@ -184,8 +184,8 @@ CSV formats:
 
 ## Report
 
-* **English (the submission version):** `report/report.pdf` — 10 pages, all figures, and the 500-word summary of McMahan et al. (2017) in Appendix A (480 words, word count stated). Markdown source: `report/report.md`.
-* **Chinese translation (reading copy):** `report/report_zh.pdf` — 12 pages; same numbers, tables and figures, with Chinese text throughout (figure labels stay in English, as in the English version). Markdown source: `report/report_zh.md`. Appendix A contains a Chinese translation of the summary; the 480-word English summary required by the brief remains in the English version.
+* **English (the submission version):** `report/report.pdf` — 11 pages in IEEE two-column format (US Letter, two columns, Roman section numbers, `Fig.`/`TABLE` captions), all figures, and the 500-word summary of McMahan et al. (2017) in Appendix A (480 words, word count stated). Markdown source: `report/report.md`.
+* **Chinese translation (reading copy):** `report/report_zh.pdf` — 12 pages in the same two-column layout; same numbers, tables and figures, with Chinese text throughout (figure labels stay in English, as in the English version). Markdown source: `report/report_zh.md`. Appendix A contains a Chinese translation of the summary; the 480-word English summary required by the brief remains in the English version.
 
 Both PDFs are rendered from their Markdown sources with `report/build_pdf.py` (optional; needs `pip install markdown playwright` and a local Chrome/Edge):
 

@@ -1,9 +1,11 @@
-﻿"""Build the PDF reports from their Markdown sources.
+﻿"""Build the PDF reports from their Markdown sources (IEEE two-column layout).
 
 Optional helper -- the rendered PDFs are committed, so this script is only
 needed if a Markdown source is edited.  It converts the Markdown to a styled
-HTML document (python-markdown) and prints it to PDF with headless
-Chrome/Edge through Playwright (page numbers in the footer, A4, print CSS).
+HTML document (python-markdown) laid out like an IEEE conference paper
+(US Letter, two columns, Times body text, Roman section numbers in the English
+version, ``Fig.``/``TABLE`` captions, full-width figures, tables and listings)
+and prints it to PDF with headless Chrome/Edge through Playwright.
 
 Requirements (in addition to the main project requirements)::
 
@@ -19,6 +21,7 @@ downloaded.  Usage::
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -29,118 +32,235 @@ REPORT_DIR = Path(__file__).resolve().parent
 MD_PATH = REPORT_DIR / "report.md"
 PDF_PATH = REPORT_DIR / "report.pdf"
 
+# ---------------------------------------------------------------------------
+# IEEE-style layout (US Letter, two columns)
+# ---------------------------------------------------------------------------
 CSS = r"""
-@page { size: A4; }
+@page { size: Letter; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 8.8pt;
-  line-height: 1.26;
-  color: #1a1a1a;
+  font-family: "Times New Roman", Times, "Liberation Serif", serif;
+  font-size: 10pt;
+  line-height: 1.12;
+  color: #000;
   margin: 0;
   hyphens: auto;
 }
-p { margin: 0 0 3.2pt; text-align: justify; }
+p { margin: 0; }
 
-.titleblock {
-  text-align: center;
-  border-bottom: 2.2px solid #1f3a5f;
-  padding-bottom: 7pt;
-  margin-bottom: 10pt;
-}
-.courseline { font-size: 8.6pt; letter-spacing: .06em; text-transform: uppercase; color: #1f3a5f; margin-bottom: 4pt; }
-h1.title { font-size: 17.5pt; line-height: 1.2; margin: 0 0 5pt; color: #10233a; font-weight: 700; }
-.authorline { font-size: 9.8pt; margin-top: 1pt; }
-.authorline.small { font-size: 8.2pt; color: #444; }
+.titleblock { text-align: center; margin: 0 0 13pt; }
+.courseline { font-size: 9pt; font-style: italic; margin: 0 0 8pt; }
+h1.title { font-size: 21pt; font-weight: normal; line-height: 1.14; margin: 0 0 9pt; }
+.authorline { font-size: 11pt; margin: 0; }
+.authorline.small { font-size: 8pt; margin-top: 2pt; line-height: 1.3; }
 
-h2 { font-size: 11.6pt; color: #1f3a5f; border-bottom: 0.8px solid #b8c4d4; padding-bottom: 1.5pt;
-     margin: 8pt 0 3pt; page-break-after: avoid; }
-h3 { font-size: 9.8pt; color: #1f3a5f; margin: 6pt 0 2pt; page-break-after: avoid; }
-h2 + p, h3 + p { margin-top: 0; }
+.columns { column-count: 2; column-gap: 0.2in; text-align: justify; hyphens: auto; }
+.columns > p { margin: 0; text-indent: 0; }
+.columns > p + p { text-indent: 0.18in; }
 
-.eq { text-align: center; margin: 5pt 0 6pt; font-size: 9.8pt; }
+h2 { font-size: 10pt; font-weight: normal; font-variant: small-caps; text-align: center;
+     margin: 8.5pt 0 2.5pt; line-height: 1.15; break-after: avoid-column; }
+h3 { font-size: 10pt; font-weight: normal; font-style: italic;
+     margin: 5.5pt 0 1.5pt; line-height: 1.15; break-after: avoid-column; }
+h2 + p, h3 + p { text-indent: 0; }
+
+.eq { column-span: all; text-align: center; margin: 5pt 0 6pt; font-size: 9.8pt; line-height: 1.2; }
 .eq i { font-style: italic; }
 
 pre.algorithm, pre.log, pre.cmd, pre.tree {
+  column-span: all;
   font-family: Consolas, "Courier New", monospace;
-  font-size: 7.8pt;
-  line-height: 1.3;
-  background: #f7f9fb;
-  border: 1px solid #d5dde6;
-  border-left: 3px solid #1f3a5f;
-  padding: 4.5pt 7pt;
-  white-space: pre-wrap;
-  page-break-inside: avoid;
-  margin: 3pt 0 5pt;
+  font-size: 7.4pt;
+  line-height: 1.32;
+  white-space: pre;
+  background: #fff;
+  border-top: 0.7px solid #000;
+  border-bottom: 0.7px solid #000;
+  padding: 4pt 2pt;
+  margin: 5pt 0 6pt;
+  break-inside: avoid;
 }
-pre.log, pre.cmd, pre.tree { border-left-color: #8a99ab; font-size: 7.4pt; }
-pre.tree { background: #fafafa; }
-span.cm { color: #66707c; font-style: italic; }
+span.cm { color: #444; font-style: italic; }
 
-table { width: 100%; border-collapse: collapse; font-size: 7.6pt; margin: 2pt 0 6pt; }
+.tbl { margin: 5pt 0 6pt; break-inside: avoid; }
+.tbl.wide { column-span: all; }
+table { width: 100%; border-collapse: collapse; font-size: 7.4pt; line-height: 1.16; margin: 0; }
+.tbl.wide table { font-size: 7.9pt; }
 thead { display: table-header-group; }
-th { background: #eef2f7; border-top: 1.4px solid #1f3a5f; border-bottom: 1px solid #1f3a5f;
-     padding: 1.6pt 4pt; text-align: left; font-weight: 700; }
-td { border-bottom: 0.5px solid #c9d2dc; padding: 1.6pt 4pt; vertical-align: top; }
-tr:last-child td { border-bottom: 1.4px solid #1f3a5f; }
-table tr { page-break-inside: avoid; }
+th { border-top: 1.2px solid #000; border-bottom: 0.7px solid #000; padding: 1.7pt 3pt;
+     text-align: left; font-weight: bold; vertical-align: bottom; }
+td { padding: 1.5pt 3pt; vertical-align: top; }
+tr:last-child td { border-bottom: 1.2px solid #000; }
+table tr { break-inside: avoid; }
 
-p.tabcap { font-size: 8.3pt; margin: 7pt 0 1.5pt; text-align: left; page-break-after: avoid; color: #1a1a1a; }
+.columns p.tabcap { text-indent: 0; text-align: center; margin: 5pt 0 3pt; font-size: 7.8pt;
+                    line-height: 1.22; break-after: avoid; }
+.tabcap .tnum { display: block; font-size: 8pt; font-variant: small-caps; }
+.tabcap .ttl { display: block; font-variant: small-caps; }
 
-figure { margin: 5pt 0 6pt; text-align: center; page-break-inside: avoid; }
-figure img { max-width: 100%; }
-figcaption { font-size: 8.2pt; text-align: justify; color: #2b2b2b; margin-top: 2pt; line-height: 1.3; }
+figure { margin: 5pt 0 4pt; text-align: center; break-inside: avoid; }
+figure.wide { column-span: all; margin: 6pt 0; }
+figure img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.f-arch img { width: 74%; }
+.f-dist img { width: 80%; }
+.f-cen img { width: 68%; }
+.f-bar img { width: 96%; }
+figcaption { font-size: 7.9pt; text-align: justify; margin-top: 2pt; line-height: 1.22; }
 
-.figgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8pt; row-gap: 1pt;
-           page-break-inside: avoid; margin: 4pt 0 0; }
-.subfig img { width: 86%; }
-.subcap { font-size: 7.7pt; color: #333; text-align: center; margin-top: 0.5pt; }
-p.figcap { font-size: 8.2pt; text-align: justify; margin: 1pt 0 7pt; line-height: 1.3; page-break-before: avoid; }
+.figblock.wide { column-span: all; margin: 6pt 0 5pt; break-inside: avoid; }
+.figgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.25in; row-gap: 3pt; }
+.subfig img { width: 94%; height: auto; display: block; margin: 0 auto; }
+.subcap { font-size: 8pt; text-align: center; margin-top: 1pt; line-height: 1.15; }
+.columns p.figcap { text-indent: 0; font-size: 7.9pt; text-align: justify; margin: 3pt 0 0; line-height: 1.22; }
 
-p.figcap + p.tabcap, p.figcap + p { margin-top: 4pt; }
-.refs p { padding-left: 14pt; text-indent: -14pt; margin-bottom: 2.6pt; font-size: 8.4pt; text-align: left; line-height: 1.28; }
-p.wordcount { text-align: right; font-size: 8.6pt; margin-top: 0.5pt; margin-bottom: 0; }
-.small { font-size: 8.2pt; color: #444; }
-code { font-family: Consolas, "Courier New", monospace; font-size: 8pt; background: #f3f5f7; padding: 0 1pt; }
+.refs p { font-size: 8.3pt; padding-left: 12pt; text-indent: -12pt; margin: 0 0 2.4pt;
+          text-align: left; line-height: 1.24; }
+.columns p.wordcount { text-indent: 0; text-align: right; font-size: 8.5pt; margin: 2pt 0 0; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; }
+"""
+
+# Overrides appended after CSS when a Chinese source is rendered: CJK fonts,
+# generous line height for Han characters, no automatic hyphenation.
+CSS_ZH = r"""
+body { font-family: "Times New Roman", "SimSun", "Songti SC", "Noto Serif CJK SC", serif;
+       font-size: 9.8pt; line-height: 1.44; hyphens: manual; }
+.courseline { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-style: normal; font-size: 9pt; }
+h1.title { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-size: 19pt; font-weight: bold;
+           line-height: 1.34; }
+.authorline { font-family: "SimSun", serif; font-size: 10.5pt; }
+.authorline.small { font-family: "SimSun", serif; font-size: 8pt; line-height: 1.5; }
+h2 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-variant: normal; font-weight: bold;
+     font-size: 10.2pt; margin: 9pt 0 3pt; }
+h3 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-style: normal; font-weight: bold;
+     font-size: 9.8pt; margin: 6pt 0 2pt; }
+table, th, td { font-family: "Times New Roman", "SimSun", serif; }
+table { font-size: 7.6pt; line-height: 1.35; }
+.tbl.wide table { font-size: 8pt; }
+th { font-family: "SimHei", "Microsoft YaHei", "Times New Roman", sans-serif; font-weight: normal; }
+.columns p.tabcap { font-size: 8pt; line-height: 1.4; }
+.tabcap .tnum { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-variant: normal; font-size: 8.2pt; }
+.tabcap .ttl { font-variant: normal; }
+figcaption, .subcap, .columns p.figcap { font-family: "SimSun", "Times New Roman", serif;
+    font-size: 8.1pt; line-height: 1.38; }
+.refs p { font-size: 8.2pt; line-height: 1.38; }
+.columns p.wordcount { font-size: 8.4pt; }
+pre.algorithm, pre.log, pre.cmd, pre.tree, code { font-family: Consolas, "Courier New", "SimSun", monospace; }
+pre.algorithm, pre.log, pre.cmd, pre.tree { font-size: 7.2pt; }
 """
 
 FOOTER = (
-    '<div style="width:100%; font-family:Georgia,serif; font-size:8px; color:#66707c; '
+    '<div style="width:100%; font-family:\'Times New Roman\',serif; font-size:9px; color:#000; '
     'text-align:center;">Page <span class="pageNumber"></span> of '
     '<span class="totalPages"></span></div>'
 )
-HEADER = '<div></div>'
-
-# Overrides appended after CSS when a Chinese source is rendered: CJK fonts,
-# a slightly larger body and a more generous line height.
-CSS_ZH = r"""
-body { font-family: Georgia, "Times New Roman", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-       font-size: 9.7pt; line-height: 1.58; }
-p { margin: 0 0 4pt; }
-h1.title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-           font-size: 17pt; line-height: 1.34; }
-h2, h3 { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
-h2 { font-size: 12pt; margin: 11pt 0 4pt; }
-h3 { font-size: 10.3pt; margin: 8pt 0 3pt; }
-.courseline { font-size: 8.8pt; }
-.authorline.small { font-size: 8.4pt; line-height: 1.45; }
-table { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; font-size: 8.3pt; }
-th, td { padding: 2pt 4pt; }
-figcaption, p.figcap, p.tabcap, .subcap, p.wordcount, .small {
-  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
-figcaption, p.figcap { font-size: 8.3pt; line-height: 1.5; }
-p.tabcap { font-size: 8.5pt; line-height: 1.5; }
-pre.algorithm, pre.log, pre.cmd, pre.tree, code {
-  font-family: Consolas, "Courier New", "Microsoft YaHei", monospace; }
-.refs p { font-family: Georgia, "Times New Roman", "Microsoft YaHei", serif; font-size: 8.5pt; line-height: 1.36; }
-.figgrid { row-gap: 2pt; }
-p.figcap { margin: 2pt 0 8pt; }
-"""
 FOOTER_ZH = (
-    '<div style="width:100%; font-family:\'Microsoft YaHei\',Georgia,serif; font-size:8px; color:#66707c; '
+    '<div style="width:100%; font-family:\'SimSun\',\'Microsoft YaHei\',serif; font-size:9px; color:#000; '
     'text-align:center;">第 <span class="pageNumber"></span> 页，共 '
     '<span class="totalPages"></span> 页</div>'
 )
+HEADER = '<div></div>'
+
+# Tables printed across both columns (the others fit inside one 3.5-inch column).
+WIDE_TABLES = {1, 3, 4, 6}
+
+
+def to_roman(n: int) -> str:
+    vals = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+            (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+    out = ""
+    for v, s in vals:
+        while n >= v:
+            out += s
+            n -= v
+    return out
+
+
+def ieee_headings(md_text: str) -> str:
+    """Turn ``## 1. Title`` / ``### 2.3 Title`` into IEEE numbering (I., A., ...)."""
+    out = []
+    sec = 0
+    sub = 0
+    for line in md_text.splitlines():
+        m = re.match(r"^## (\d+)\.\s+(.+?)\s*$", line)
+        if m:
+            sec += 1
+            sub = 0
+            out.append(f"## {to_roman(sec)}. {m.group(2)}")
+            continue
+        m = re.match(r"^### (\d+)\.(\d+)\s+(.+?)\s*$", line)
+        if m:
+            sub += 1
+            out.append(f"### {chr(64 + sub)}. {m.group(3)}")
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
+FIG_CLASSES = {
+    "architecture": "wide f-arch",
+    "data_distribution": "wide f-dist",
+    "centralized_curves": "wide f-cen",
+    "comparison_bar": "f-bar",
+}
+
+
+def stretch_layout(html: str, zh: bool) -> str:
+    """Apply IEEE two-column structure to the Markdown-generated HTML."""
+    # 1) drop the width percentages that were tuned for the single-column layout;
+    #    widths are now set per figure in CSS.
+    html = re.sub(r'\s*style="width:\s*\d+%;"', "", html)
+
+    # 2) figures: wide ones span both columns, the small bar chart stays in-column.
+    def _figure(m: re.Match) -> str:
+        name = m.group(1)
+        cls = FIG_CLASSES.get(name)
+        if cls is None:
+            raise RuntimeError(f"unexpected figure file: {name}")
+        return f'<figure class="{cls}">\n  <img src="figures/{name}.png"'
+
+    html, n_fig = re.subn(r'<figure>\s*<img src="figures/([A-Za-z0-9_]+)\.png"', _figure, html)
+    if n_fig != 4:
+        raise RuntimeError(f"expected 4 figures, marked {n_fig}")
+
+    # 3) the 2x2 panel grids (figgrid + figcap) become one spanning block.
+    html, n_grid = re.subn(
+        r'<div class="figgrid">(.*?)</div>\s*<p class="figcap">(.*?)</p>',
+        r'<div class="wide figblock"><div class="figgrid">\1</div><p class="figcap">\2</p></div>',
+        html,
+        flags=re.S,
+    )
+    if n_grid != 2:
+        raise RuntimeError(f"expected 2 figure grids, wrapped {n_grid}")
+
+    # 4) tables: caption and table in one unbreakable block; wide ones span.
+    def _table(m: re.Match) -> str:
+        cap, body = m.group(1), m.group(2)
+        mm = re.match(r"\s*<b>表\s*(\d+)\.</b>\s*(.*)", cap, re.S) if zh else \
+            re.match(r"\s*<b>Table\s*(\d+)\.</b>\s*(.*)", cap, re.S)
+        if not mm:
+            raise RuntimeError(f"unrecognised table caption: {cap[:80]!r}")
+        num = int(mm.group(1))
+        rest = mm.group(2).strip()
+        tnum = f"表 {num}" if zh else f"TABLE {to_roman(num)}"
+        newcap = f'<p class="tabcap"><span class="tnum">{tnum}</span><span class="ttl">{rest}</span></p>'
+        cls = "tbl wide" if num in WIDE_TABLES else "tbl"
+        return f'<div class="{cls}">{newcap}<table>{body}</table></div>'
+
+    html, n_tbl = re.subn(r'<p class="tabcap">(.*?)</p>\s*<table>(.*?)</table>', _table, html, flags=re.S)
+    if n_tbl != 6:
+        raise RuntimeError(f"expected 6 tables, wrapped {n_tbl}")
+
+    # 5) English IEEE conventions: "Fig. 1", "TABLE IV".
+    if not zh:
+        html = re.sub(r"\bTable (\d+)\b", lambda m: f"TABLE {to_roman(int(m.group(1)))}", html)
+        html = re.sub(r"Figure (\d+[a-z]?)", r"Fig. \1", html)
+
+    # 6) everything after the title block flows in the two-column container.
+    idx = html.find("<h2")
+    if idx < 0:
+        raise RuntimeError("no level-2 heading found")
+    html = html[:idx] + '\n<div class="columns">\n' + html[idx:] + "\n</div>\n"
+    return html
 
 
 def find_browser() -> str | None:
@@ -162,11 +282,13 @@ def find_browser() -> str | None:
 
 
 def markdown_to_html(md_text: str, zh: bool = False) -> str:
+    source = md_text if zh else ieee_headings(md_text)
     body = markdown.markdown(
-        md_text,
+        source,
         extensions=["tables", "md_in_html", "attr_list", "sane_lists"],
         output_format="html5",
     )
+    body = stretch_layout(body, zh)
     css = CSS + (CSS_ZH if zh else "")
     lang = "zh-CN" if zh else "en"
     title = "JC4001 联邦学习实验报告（中文译本）" if zh else "JC4001 Federated Learning Report"
@@ -198,6 +320,8 @@ def main() -> int:
         raise SystemExit(f"Unresolved placeholders in {md_path.name}:\n  " + "\n  ".join(leftovers))
 
     html = markdown_to_html(md_text, zh=zh)
+    if os.environ.get("KEEP_HTML"):
+        Path(os.environ["KEEP_HTML"]).write_text(html, encoding="utf-8")
     with tempfile.TemporaryDirectory() as tmp:
         html_path = Path(tmp) / "report.html"
         html_path.write_text(html, encoding="utf-8")
@@ -212,12 +336,12 @@ def main() -> int:
             page.emulate_media(media="print")
             page.pdf(
                 path=str(pdf_path),
-                format="A4",
+                format="Letter",
                 print_background=True,
                 display_header_footer=True,
                 header_template=HEADER,
                 footer_template=FOOTER_ZH if zh else FOOTER,
-                margin={"top": "12mm", "bottom": "11mm", "left": "14mm", "right": "14mm"},
+                margin={"top": "0.75in", "bottom": "1in", "left": "0.625in", "right": "0.625in"},
             )
             browser.close()
     print(f"Wrote {pdf_path} ({pdf_path.stat().st_size / 1024:.0f} KB)")
@@ -226,7 +350,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
 
 
 

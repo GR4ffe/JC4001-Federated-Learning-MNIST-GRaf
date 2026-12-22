@@ -157,7 +157,7 @@ Per-round metrics are written to CSV with the fixed columns `round,train_loss,tr
 | FL, *K* = 10 | 6,000 | 94 | 6.70 | 402.2 |
 | FL, *K* = 20 | 3,000 | 47 | 13.40 | 804.4 |
 
-A round exchanges 2 &times; 0.335 MB per client, so traffic per round is 0.670 &times; *K* MB. Adding clients leaves the training work per round unchanged (60,000 images, 938 mini-batches) but splits it into shorter local runs &mdash; 188, 94 and 47 mini-batches per client &mdash; while traffic doubles with every doubling of *K*. Evaluation adds 70,000 forward passes per round, about a quarter of the wall-clock time of a round.
+A round exchanges 2 &times; 0.335 MB per client, so traffic per round is 0.670 &times; *K* MB. Adding clients leaves the training work per round unchanged (60,000 images, 938 mini-batches) but splits it into shorter local runs &mdash; 188, 94 and 47 mini-batches per client &mdash; while traffic doubles with every doubling of *K*. Evaluation adds another 70,000 forward passes per round, roughly a quarter of the time a round takes.
 
 ## 4. Implementation
 
