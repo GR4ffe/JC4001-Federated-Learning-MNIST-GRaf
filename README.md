@@ -66,8 +66,10 @@ Peak test accuracy **99.25%** at epoch 23 (last epoch 99.10%); test loss bottoms
 ├── results/                   CSV files + run_metadata.json from the reported run
 ├── figures/                   PNG figures (200 dpi) from the reported run
 └── report/
-    ├── report.pdf             the written report (10 pages)
-    ├── report.md              Markdown source
+    ├── report.pdf             the written report, English (10 pages)
+    ├── report.md              Markdown source of the English report
+    ├── report_zh.pdf          Chinese translation of the report (for reading; 12 pages)
+    ├── report_zh.md           Markdown source of the Chinese translation
     ├── build_pdf.py           optional helper: Markdown → styled HTML → PDF
     └── figures/               copies of the figures embedded in the report
 ```
@@ -182,8 +184,12 @@ CSV formats:
 
 ## Report
 
-The written report is `report/report.pdf` (10 pages, English, with all figures and the 500-word paper summary in Appendix A); its Markdown source is `report/report.md`. The PDF was rendered from the Markdown with `report/build_pdf.py` (optional; needs `pip install markdown playwright` and a local Chrome/Edge):
+* **English (the submission version):** `report/report.pdf` — 10 pages, all figures, and the 500-word summary of McMahan et al. (2017) in Appendix A (480 words, word count stated). Markdown source: `report/report.md`.
+* **Chinese translation (reading copy):** `report/report_zh.pdf` — 12 pages; same numbers, tables and figures, with Chinese text throughout (figure labels stay in English, as in the English version). Markdown source: `report/report_zh.md`. Appendix A contains a Chinese translation of the summary; the 480-word English summary required by the brief remains in the English version.
+
+Both PDFs are rendered from their Markdown sources with `report/build_pdf.py` (optional; needs `pip install markdown playwright` and a local Chrome/Edge):
 
 ```bash
-python report/build_pdf.py
+python report/build_pdf.py                 # report.md    -> report.pdf    (English layout)
+python report/build_pdf.py report_zh.md    # report_zh.md -> report_zh.pdf (Chinese layout/fonts)
 ```

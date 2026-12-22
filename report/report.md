@@ -1,8 +1,8 @@
-﻿<div class="titleblock">
+<div class="titleblock">
 <div class="courseline">JC4001 Distributed Systems &middot; Programming Assignment (30%)</div>
 <h1 class="title">Federated Learning on MNIST: Implementing and Evaluating FedAvg against a Centralised Baseline</h1>
 <div class="authorline">Shuai Zhang &middot; December 2026</div>
-<div class="authorline small">Code repository: https://github.com/GR4ffe/Federal-training-assessment---GRaf</div>
+<div class="authorline small">Code repository: https://github.com/GR4ffe/JC4001-Federated-Learning-MNIST-GRaf</div>
 </div>
 
 ## 1. Introduction

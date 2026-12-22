@@ -1,8 +1,8 @@
-﻿"""Build ``report.pdf`` from ``report.md``.
+﻿"""Build the PDF reports from their Markdown sources.
 
-Optional helper -- the rendered ``report.pdf`` is committed, so this script is
-only needed if the Markdown source is edited.  It converts the Markdown to a
-styled HTML document (python-markdown) and prints it to PDF with headless
+Optional helper -- the rendered PDFs are committed, so this script is only
+needed if a Markdown source is edited.  It converts the Markdown to a styled
+HTML document (python-markdown) and prints it to PDF with headless
 Chrome/Edge through Playwright (page numbers in the footer, A4, print CSS).
 
 Requirements (in addition to the main project requirements)::
@@ -12,7 +12,9 @@ Requirements (in addition to the main project requirements)::
 A locally installed Chrome or Edge is used, so no browser needs to be
 downloaded.  Usage::
 
-    python report/build_pdf.py
+    python report/build_pdf.py                  # report.md  -> report.pdf  (English)
+    python report/build_pdf.py report_zh.md     # report_zh.md -> report_zh.pdf (Chinese layout)
+    python report/build_pdf.py any.md --zh      # force the Chinese layout/footer
 """
 from __future__ import annotations
 
@@ -109,6 +111,37 @@ FOOTER = (
 )
 HEADER = '<div></div>'
 
+# Overrides appended after CSS when a Chinese source is rendered: CJK fonts,
+# a slightly larger body and a more generous line height.
+CSS_ZH = r"""
+body { font-family: Georgia, "Times New Roman", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+       font-size: 9.7pt; line-height: 1.58; }
+p { margin: 0 0 4pt; }
+h1.title { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+           font-size: 17pt; line-height: 1.34; }
+h2, h3 { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h2 { font-size: 12pt; margin: 11pt 0 4pt; }
+h3 { font-size: 10.3pt; margin: 8pt 0 3pt; }
+.courseline { font-size: 8.8pt; }
+.authorline.small { font-size: 8.4pt; line-height: 1.45; }
+table { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; font-size: 8.3pt; }
+th, td { padding: 2pt 4pt; }
+figcaption, p.figcap, p.tabcap, .subcap, p.wordcount, .small {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+figcaption, p.figcap { font-size: 8.3pt; line-height: 1.5; }
+p.tabcap { font-size: 8.5pt; line-height: 1.5; }
+pre.algorithm, pre.log, pre.cmd, pre.tree, code {
+  font-family: Consolas, "Courier New", "Microsoft YaHei", monospace; }
+.refs p { font-family: Georgia, "Times New Roman", "Microsoft YaHei", serif; font-size: 8.5pt; line-height: 1.36; }
+.figgrid { row-gap: 2pt; }
+p.figcap { margin: 2pt 0 8pt; }
+"""
+FOOTER_ZH = (
+    '<div style="width:100%; font-family:\'Microsoft YaHei\',Georgia,serif; font-size:8px; color:#66707c; '
+    'text-align:center;">第 <span class="pageNumber"></span> 页，共 '
+    '<span class="totalPages"></span> 页</div>'
+)
+
 
 def find_browser() -> str | None:
     """Return the path of a locally installed Chromium-based browser, if found."""
@@ -128,27 +161,43 @@ def find_browser() -> str | None:
     return None
 
 
-def markdown_to_html(md_text: str) -> str:
+def markdown_to_html(md_text: str, zh: bool = False) -> str:
     body = markdown.markdown(
         md_text,
         extensions=["tables", "md_in_html", "attr_list", "sane_lists"],
         output_format="html5",
     )
+    css = CSS + (CSS_ZH if zh else "")
+    lang = "zh-CN" if zh else "en"
+    title = "JC4001 联邦学习实验报告（中文译本）" if zh else "JC4001 Federated Learning Report"
     return (
-        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        f"<!DOCTYPE html>\n<html lang=\"{lang}\"><head><meta charset=\"utf-8\">"
         f"<base href=\"{REPORT_DIR.as_uri()}/\">"
-        "<title>JC4001 Federated Learning Report</title>"
-        f"<style>{CSS}</style></head><body>\n{body}\n</body></html>"
+        f"<title>{title}</title>"
+        f"<style>{css}</style></head><body>\n{body}\n</body></html>"
     )
 
 
 def main() -> int:
-    md_text = MD_PATH.read_text(encoding="utf-8")
+    args = [a for a in sys.argv[1:]]
+    force_zh = "--zh" in args
+    args = [a for a in args if a != "--zh"]
+    md_path = REPORT_DIR / "report.md"
+    if args:
+        cand = Path(args[0])
+        if not cand.is_absolute():
+            cand = cand if cand.exists() else REPORT_DIR / cand
+        md_path = cand
+    md_path = md_path.resolve()
+    pdf_path = md_path.with_suffix(".pdf")
+    zh = force_zh or md_path.stem.endswith("_zh")
+
+    md_text = md_path.read_text(encoding="utf-8-sig")
     if "[[" in md_text and "]]" in md_text:
         leftovers = [line.strip()[:90] for line in md_text.splitlines() if "[[" in line]
-        raise SystemExit("Unresolved placeholders in report.md:\n  " + "\n  ".join(leftovers))
+        raise SystemExit(f"Unresolved placeholders in {md_path.name}:\n  " + "\n  ".join(leftovers))
 
-    html = markdown_to_html(md_text)
+    html = markdown_to_html(md_text, zh=zh)
     with tempfile.TemporaryDirectory() as tmp:
         html_path = Path(tmp) / "report.html"
         html_path.write_text(html, encoding="utf-8")
@@ -162,16 +211,16 @@ def main() -> int:
             page.goto(html_path.resolve().as_uri(), wait_until="load")
             page.emulate_media(media="print")
             page.pdf(
-                path=str(PDF_PATH),
+                path=str(pdf_path),
                 format="A4",
                 print_background=True,
                 display_header_footer=True,
                 header_template=HEADER,
-                footer_template=FOOTER,
+                footer_template=FOOTER_ZH if zh else FOOTER,
                 margin={"top": "12mm", "bottom": "11mm", "left": "14mm", "right": "14mm"},
             )
             browser.close()
-    print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size / 1024:.0f} KB)")
+    print(f"Wrote {pdf_path} ({pdf_path.stat().st_size / 1024:.0f} KB)")
     return 0
 
 
