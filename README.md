@@ -68,7 +68,7 @@ Peak test accuracy **99.25%** at epoch 23 (last epoch 99.10%); test loss bottoms
 └── report/
     ├── report.pdf             the written report, English, IEEE two-column (11 pages)
     ├── report.md              Markdown source of the English report
-    ├── report_zh.pdf          Chinese translation of the report, IEEE two-column (for reading; 12 pages)
+    ├── report_zh.pdf          Chinese translation of the report, IEEE two-column (for reading; 11 pages)
     ├── report_zh.md           Markdown source of the Chinese translation
     ├── build_pdf.py           optional helper: Markdown → styled HTML → PDF
     └── figures/               copies of the figures embedded in the report
@@ -185,9 +185,9 @@ CSV formats:
 ## Report
 
 * **English (the submission version):** `report/report.pdf` — 11 pages in IEEE two-column format (US Letter, two columns, Roman section numbers, `Fig.`/`TABLE` captions), all figures, and the 500-word summary of McMahan et al. (2017) in Appendix A (487 words). Markdown source: `report/report.md`.
-* **Chinese translation (reading copy):** `report/report_zh.pdf` — 12 pages in the same two-column layout; same numbers, tables and figures, with Chinese text throughout (figure labels stay in English, as in the English version). Markdown source: `report/report_zh.md`. Appendix A contains a Chinese translation of the summary; the 487-word English summary required by the brief remains in the English version.
+* **Chinese translation (reading copy):** `report/report_zh.pdf` — 11 pages in the same two-column layout; same numbers, tables and figures, with Chinese text throughout (figure labels stay in English, as in the English version). Markdown source: `report/report_zh.md`. Appendix A contains a Chinese translation of the summary; the 487-word English summary required by the brief remains in the English version.
 
-Both PDFs are rendered from their Markdown sources with `report/build_pdf.py` (optional; needs `pip install markdown playwright` and a local Chrome/Edge):
+Both PDFs are rendered from their Markdown sources with `report/build_pdf.py` (optional; needs `pip install markdown beautifulsoup4 playwright` and a local Chrome/Edge):
 
 ```bash
 python report/build_pdf.py                 # report.md    -> report.pdf    (English layout)
